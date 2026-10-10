@@ -1,0 +1,58 @@
+{
+  "expo": {
+    "name": "Secure Wallet",
+    "slug": "secure-wallet",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "securewallet",
+    "assetBundlePatterns": ["assets/*"],
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "supportsTablet": true
+    },
+    "icon": "./assets/icon.png",
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#EDF1F2"
+      },
+      "predictiveBackGestureEnabled": false,
+      "package": "com.himanshufulara.securewallet"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-secure-store",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#EDF1F2",
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 180,
+          "resizeMode": "contain",
+          "dark": {
+            "image": "./assets/splash-icon.png",
+            "backgroundColor": "#000000"
+          }
+        }
+      ],
+      "expo-font",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableProguardInReleaseBuilds": true,
+            "enableShrinkResourcesInReleaseBuilds": true
+          }
+        }
+      ],
+      "./plugins/with-r8-optimized-proguard"
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "73011e29-e6c6-4118-82be-2ee8f5715402"
+      }
+    }
+  }
+}
