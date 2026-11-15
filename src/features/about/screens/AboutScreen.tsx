@@ -1,5 +1,12 @@
 import React from 'react';
-import { Image, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import {
+  Image,
+  Linking,
+  Pressable,
+  ScrollView,
+  Text,
+  View,
+} from 'react-native';
 import { Feather } from '@expo/vector-icons';
 import { Header } from '../../../core/components/Header';
 import { styles } from '../../../core/components/styles';
@@ -10,15 +17,13 @@ const ABOUT_COPY = {
   appName: 'Secure Wallet',
   introduction:
     'A private place for your digital life. Secure Wallet helps you organize account details and protect sensitive information with encryption controlled by your vault passphrase.',
-  privacyTitle: 'Privacy by design',
-  privacyDescription:
-    'Vault entries are encrypted on your device before they are stored. The vault passphrase is used locally to derive the encryption key and is not sent to the server.',
-  passphraseTitle: 'Passphrase-based encryption',
-  passphraseDescription:
-    'A key is derived from your vault passphrase using PBKDF2-SHA256 and a salt. Your passphrase is separate from your sign-in password, so choose a strong one and keep it safe.',
-  authenticatedEncryptionTitle: 'Authenticated encryption',
-  authenticatedEncryptionDescription:
-    'Vault data is protected with AES-256-GCM. This authenticated encryption helps keep the contents private and detect changes to encrypted data.',
+  privacyTitle: 'Zero-Knowledge Privacy',
+  privacyDescription: 'Secure Wallet follows a zero-knowledge security model. Your data is encrypted on your device before storage, and neither your vault passphrase nor the encryption keys are ever transmitted, stored, or accessible to the server.',
+  passphraseTitle: 'Passphrase-Based Protection',
+  passphraseDescription: 'Your vault is secured by a passphrase that only you know. This passphrase is separate from your account sign-in credentials and is required to unlock and decrypt your vault data. Choose a strong passphrase and keep it safe, as it cannot be recovered.',
+  authenticatedEncryptionTitle: 'PBKDF2 & AES Encryption',
+  authenticatedEncryptionDescription: 'Secure Wallet derives a cryptographic encryption key from your vault passphrase using PBKDF2 with a unique salt. Your data is then protected using industry-standard AES encryption, helping keep your information confidential and secure even if stored data is exposed.',
+
   passphraseReminder:
     'Keep your vault passphrase somewhere safe. You will need it to unlock your encrypted vault.',
   visitUs: 'Visit us',
@@ -150,9 +155,7 @@ export function AboutScreen({ onMenu }: { onMenu: () => void }) {
         >
           {ABOUT_COPY.visitUs}
         </Text>
-        <Pressable
-          onPress={() => Linking.openURL(ABOUT_COPY.linkedInUrl)}
-        >
+        <Pressable onPress={() => Linking.openURL(ABOUT_COPY.linkedInUrl)}>
           <Text style={{ color: '#38707f', fontSize: 16, paddingVertical: 7 }}>
             {ABOUT_COPY.linkedIn}
           </Text>
