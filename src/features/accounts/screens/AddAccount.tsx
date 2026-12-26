@@ -19,7 +19,11 @@ import { Button } from '../../../core/components/Button';
 import { Header } from '../../../core/components/Header';
 import { styles } from '../../../core/components/styles';
 import { colors } from '../../../config';
-import { Account, AccountCategory } from '../domain/account';
+import {
+  Account,
+  AccountCategory,
+  normalizeAccountCategory,
+} from '../domain/account';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import EncryptionHelper from '../../../core/utils/encryption-helper';
 import {
@@ -27,25 +31,12 @@ import {
   updateAccount as updateAccountInFirestore,
 } from '../account-service';
 
-const accountCategories: { label: string; value: AccountCategory }[] = [
-  { label: 'Choose Category', value: 'Choose Category' },
-  { label: 'Banking', value: 'Banking' },
-  { label: 'Email', value: 'Email' },
-  { label: 'Goverment', value: 'Goverment' },
-  { label: 'Investment', value: 'Investment' },
-  { label: 'Payment', value: 'Payment' },
-  { label: 'Social', value: 'Social' },
-  { label: 'Shopping', value: 'Shopping' },
-  { label: 'Telecom', value: 'Telecom' },
-  { label: 'Personal', value: 'Personal' },
-  { label: 'Work', value: 'Work' },
-  { label: 'Other', value: 'Other' },
-];
-
 export function AddAccount({
   visible,
   account,
   ownerUid,
+  categories,
+  defaultCategory,
   readOnly = false,
   saving,
   canCreateAccount,
@@ -55,6 +46,8 @@ export function AddAccount({
   visible: boolean;
   account: Account | null;
   ownerUid: string;
+  categories: AccountCategory[];
+  defaultCategory?: AccountCategory;
   readOnly?: boolean;
   saving: boolean;
   canCreateAccount: boolean;
@@ -70,7 +63,7 @@ export function AddAccount({
   const [password, setPassword] = useState('');
   const [passwordEdited, setPasswordEdited] = useState(false);
   const [visiblePassword, setVisiblePassword] = useState('');
-  const [category, setCategory] = useState<AccountCategory>('Choose Category');
+  const [category, setCategory] = useState<AccountCategory>('');
   const [passwordVisible, setPasswordVisible] = useState(false);
   const [categoryOpen, setCategoryOpen] = useState(false);
   const [hasAttemptedSubmit, setHasAttemptedSubmit] = useState(false);
@@ -114,11 +107,15 @@ export function AddAccount({
     setPasswordEdited(false);
     setVisiblePassword('');
     originalDecryptedPassword.current = null;
-    setCategory(account?.category ?? 'Choose Category');
+    setCategory(
+      account
+        ? normalizeAccountCategory(account.category)
+        : defaultCategory ?? '',
+    );
     setPasswordVisible(false);
     setCategoryOpen(false);
     setHasAttemptedSubmit(false);
-  }, [account, visible]);
+  }, [account, defaultCategory, visible]);
 
   useEffect(() => {
     if (!decryptingPassword || decryptProgressWidth === 0) return;
@@ -155,7 +152,7 @@ export function AddAccount({
   const isUserIdInvalid = hasAttemptedSubmit && !userId.trim();
   const isPasswordInvalid = hasAttemptedSubmit && !password;
   const isCategoryInvalid =
-    hasAttemptedSubmit && category === 'Choose Category';
+    hasAttemptedSubmit && !category;
 
   const togglePasswordVisibility = async () => {
     if (decryptingPassword) return;
@@ -222,7 +219,7 @@ export function AddAccount({
       !name.trim() ||
       !userId.trim() ||
       !password ||
-      category === 'Choose Category'
+      !category
     ) {
       return;
     }
@@ -307,12 +304,12 @@ export function AddAccount({
             open={categoryOpen}
             disabled={readOnly}
             value={category}
-            items={accountCategories}
+            items={categories.map((item) => ({ label: item, value: item }))}
             setOpen={setCategoryOpen}
             setValue={(callback) => {
               const nextValue =
                 typeof callback === 'function' ? callback(category) : callback;
-              setCategory(nextValue as AccountCategory);
+              setCategory(nextValue ?? '');
             }}
             placeholder='Select category'
             listMode='SCROLLVIEW'

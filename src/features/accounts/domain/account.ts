@@ -1,16 +1,27 @@
-export type AccountCategory =
-  | 'Choose Category'
-  | 'Banking'
-  | 'Email'
-  | 'Goverment'
-  | 'Investment'
-  | 'Payment'
-  | 'Social'
-  | 'Shopping'
-  | 'Telecom'
-  | 'Work'
-  | 'Personal'
-  | 'Other';
+export type AccountCategory = string;
+
+export const DEFAULT_ACCOUNT_CATEGORIES: AccountCategory[] = [
+  'Banking',
+  'Email',
+  'Social Media',
+  'Shopping',
+  'Government',  
+  'Work',
+  'Entertainment',
+  'Cloud',
+  'Internet',
+  'Travel',
+  'Insurance',
+  'Cards',
+  'Developer',
+  'Licenses',
+  'Personal',
+  'Investment',
+];
+
+export function normalizeAccountCategory(category: AccountCategory): string {
+  return category === 'Goverment' ? 'Government' : category;
+}
 
 export type Account = {
   id: string;

@@ -1,3 +1,5 @@
+import Constants from 'expo-constants';
+
 export const colors = {
   primary: '#38707f',
   ink: '#18343b',
@@ -9,8 +11,12 @@ export const colors = {
   success: '#1e8e3e',
 };
 export const ACCOUNT_CREATION_LIMIT = 5;
+const configuredUnlimitedAccountOwnerUids =
+  Constants.expoConfig?.extra?.unlimitedAccountOwnerUids;
 export const unlimitedAccountOwnerUids = (
-  process.env.EXPO_PUBLIC_UNLIMITED_ACCOUNT_UIDS ?? ''
+  (typeof configuredUnlimitedAccountOwnerUids === 'string'
+    ? configuredUnlimitedAccountOwnerUids
+    : process.env.EXPO_PUBLIC_UNLIMITED_ACCOUNT_UIDS) ?? ''
 )
   .split(',')
   .map((uid: string) => uid.trim())

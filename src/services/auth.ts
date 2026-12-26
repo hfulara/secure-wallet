@@ -36,7 +36,7 @@ const getReactNativePersistence = () =>
   };
 
 const isConfigured = Object.values(firebaseConfig).every(Boolean);
-const firebaseApp = isConfigured
+export const firebaseApp = isConfigured
   ? getApps().length
     ? getApp()
     : initializeApp(firebaseConfig)

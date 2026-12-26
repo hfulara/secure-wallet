@@ -7,11 +7,13 @@ export function Header({
   onMenu,
   rightAction,
   rightActionLabel,
+  rightActionIcon = 'refresh-cw',
 }: {
   title: string;
   onMenu: () => void;
   rightAction?: () => void;
   rightActionLabel?: string;
+  rightActionIcon?: React.ComponentProps<typeof Feather>['name'];
 }) {
   return (
     <View style={styles.header}>
@@ -26,7 +28,7 @@ export function Header({
           accessibilityLabel={rightActionLabel ?? 'Header action'}
           style={styles.headerAction}
         >
-          <Feather name='refresh-cw' size={21} color='#fff' />
+          <Feather name={rightActionIcon} size={23} color='#fff' />
         </Pressable>
       ) : (
         <View style={styles.headerAction} />

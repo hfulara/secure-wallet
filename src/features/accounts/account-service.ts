@@ -1,4 +1,3 @@
-import { initializeApp } from 'firebase/app';
 import {
   addDoc,
   collection,
@@ -12,13 +11,25 @@ import {
   updateDoc,
 } from 'firebase/firestore';
 
-import { firebaseConfig } from '../../config';
-import { Account, AccountCategory } from './domain/account';
+import { firebaseApp } from '../../services/auth';
+import {
+  Account,
+  AccountCategory,
+  DEFAULT_ACCOUNT_CATEGORIES,
+  normalizeAccountCategory,
+} from './domain/account';
 
-const app = initializeApp(firebaseConfig);
-const db = getFirestore(app);
+const db = firebaseApp ? getFirestore(firebaseApp) : null;
+
+const getDb = () => {
+  if (!db) {
+    throw new Error('Firebase is not configured.');
+  }
+  return db;
+};
 
 const ACCOUNTS_COLLECTION = 'Accounts';
+const CATEGORIES_COLLECTION = 'AccountCategories';
 
 export type SaveAccountInput = {
   ownerUid: string;
@@ -34,6 +45,48 @@ export type UpdateAccountInput = {
   name?: string;
   userId?: string;
   password?: string;
+};
+
+export const getUserAccountCategories = async (
+  ownerUid: string,
+): Promise<AccountCategory[]> => {
+  const snapshot = await getDocs(
+    query(
+      collection(getDb(), CATEGORIES_COLLECTION),
+      where('OwnerUID', '==', ownerUid),
+    ),
+  );
+
+  return snapshot.docs.map((categoryDocument) => {
+    const data = categoryDocument.data();
+    return data.Name as string;
+  });
+};
+
+export const createAccountCategory = async (
+  ownerUid: string,
+  name: string,
+): Promise<void> => {
+  const normalizedName = name.trim();
+  if (!normalizedName) {
+    throw new Error('Category name cannot be empty.');
+  }
+
+  const comparableName = normalizeAccountCategory(normalizedName).toLowerCase();
+  const existingCategories = await getUserAccountCategories(ownerUid);
+  if (
+    [...DEFAULT_ACCOUNT_CATEGORIES, ...existingCategories].some(
+      (category) =>
+        normalizeAccountCategory(category).toLowerCase() === comparableName,
+    )
+  ) {
+    throw new Error('A category with this name already exists.');
+  }
+
+  await addDoc(collection(getDb(), CATEGORIES_COLLECTION), {
+    OwnerUID: ownerUid,
+    Name: normalizedName,
+  });
 };
 
 const toFirestoreAccount = (account: SaveAccountInput) => ({
@@ -56,7 +109,7 @@ export const saveAccount = async (
 
   try {
     const docRef = await addDoc(
-      collection(db, ACCOUNTS_COLLECTION),
+      collection(getDb(), ACCOUNTS_COLLECTION),
       accountData,
     );
 
@@ -73,7 +126,7 @@ export const saveAccount = async (
 export const getUserAccounts = async (ownerUid: string): Promise<Account[]> => {
   const snapshot = await getDocs(
     query(
-      collection(db, ACCOUNTS_COLLECTION),
+      collection(getDb(), ACCOUNTS_COLLECTION),
       where('OwnerUID', '==', ownerUid),
     ),
   );
@@ -84,7 +137,7 @@ export const getUserAccounts = async (ownerUid: string): Promise<Account[]> => {
     return {
       id: accountDocument.id,
       ownerUid: data.OwnerUID as string,
-      category: data.Category as AccountCategory,
+      category: (data.Category as AccountCategory) || 'Other',
       name: data.Name as string,
       userId: data.UserID as string,
       password: data.Password as string,
@@ -103,7 +156,7 @@ export const updateAccount = async (
 ): Promise<boolean> => {
   const { id, category, name, userId, password } = account;
 
-  const accountRef = doc(db, ACCOUNTS_COLLECTION, id);
+  const accountRef = doc(getDb(), ACCOUNTS_COLLECTION, id);
 
   try {
     const existingSnapshot = await getDoc(accountRef);
@@ -152,7 +205,7 @@ export const updateAccount = async (
 
 export const deleteAccount = async (id: string): Promise<void> => {
   try {
-    await deleteDoc(doc(db, ACCOUNTS_COLLECTION, id));
+    await deleteDoc(doc(getDb(), ACCOUNTS_COLLECTION, id));
     console.log(`Account ${id} successfully deleted.`);
   } catch (error) {
     console.error(`Error deleting account ${id}:`, error);

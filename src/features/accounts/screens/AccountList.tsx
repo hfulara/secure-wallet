@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Feather } from '@expo/vector-icons';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import {
   ActivityIndicator,
   Alert,
@@ -18,14 +19,24 @@ import {
 } from '../../../services/accounts';
 import { Account } from '../domain/account';
 import {
+  DEFAULT_ACCOUNT_CATEGORIES,
+  normalizeAccountCategory,
+} from '../domain/account';
+import {
+  createAccountCategory,
   deleteAccount as deleteAccountFromFirestore,
+  getUserAccountCategories,
   getUserAccounts as getAccountsFromFirestore,
 } from '../account-service';
 import { AddAccount } from './AddAccount';
+import { CategoryHome } from './CategoryHome';
 import {
   ACCOUNT_CREATION_LIMIT,
   unlimitedAccountOwnerUids,
 } from '../../../config';
+
+const homeCategoriesStorageKey = (ownerUid: string) =>
+  `secure-wallet/home-categories/${ownerUid}`;
 
 export function AccountList({
   onMenu,
@@ -35,6 +46,17 @@ export function AccountList({
   ownerUid: string;
 }) {
   const [accounts, setAccounts] = useState<Account[]>([]);
+  const [categories, setCategories] = useState<string[]>(
+    DEFAULT_ACCOUNT_CATEGORIES,
+  );
+  const [visibleCategories, setVisibleCategories] = useState<string[]>(
+    DEFAULT_ACCOUNT_CATEGORIES,
+  );
+  const [hasSavedHomeCategoryPreference, setHasSavedHomeCategoryPreference] =
+    useState(false);
+  const [homeCategoryPreferenceLoaded, setHomeCategoryPreferenceLoaded] =
+    useState(false);
+  const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [formVisible, setFormVisible] = useState(false);
@@ -60,15 +82,60 @@ export function AccountList({
   }, []);
 
   const loadAccounts = async () => {
+    setHomeCategoryPreferenceLoaded(false);
     try {
+      const savedHomeCategories = await AsyncStorage.getItem(
+        homeCategoriesStorageKey(ownerUid),
+      );
+      setHasSavedHomeCategoryPreference(savedHomeCategories !== null);
+      setHomeCategoryPreferenceLoaded(true);
+
       const remoteAccounts = await getAccountsFromFirestore(ownerUid);
+      const savedCategories = await getUserAccountCategories(ownerUid);
 
       for (const account of remoteAccounts) {
         await saveAccount(account, account.id);
       }
       setAccounts(await getAccounts(ownerUid));
-    } catch {
-      Alert.alert('Unable to load accounts', 'Please try again.');
+      const availableCategories = [
+        ...DEFAULT_ACCOUNT_CATEGORIES,
+        ...savedCategories.map(normalizeAccountCategory),
+        ...remoteAccounts.map((account) =>
+          normalizeAccountCategory(account.category),
+        ),
+      ];
+      const uniqueCategories = availableCategories.filter(
+        (category, index) =>
+          availableCategories.findIndex(
+            (candidate) =>
+              candidate.toLowerCase() === category.toLowerCase(),
+          ) === index,
+      );
+      setCategories(uniqueCategories);
+      const savedSelection: unknown = savedHomeCategories
+        ? JSON.parse(savedHomeCategories)
+        : null;
+      const selectedCategoryNames = Array.isArray(savedSelection)
+        ? savedSelection.filter(
+            (selected): selected is string => typeof selected === 'string',
+          )
+        : null;
+      setVisibleCategories(
+        selectedCategoryNames
+          ? uniqueCategories.filter(
+              (category) =>
+                selectedCategoryNames.some(
+                  (selected) =>
+                    selected.toLowerCase() === category.toLowerCase(),
+                ),
+            )
+          : uniqueCategories,
+      );
+    } catch (error) {
+      Alert.alert(
+        'Unable to load accounts',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
     } finally {
       setLoading(false);
     }
@@ -145,11 +212,17 @@ export function AccountList({
   };
 
   const normalizedSearch = searchText.trim().toLowerCase();
-  const filteredAccounts = normalizedSearch
-    ? accounts.filter((account) =>
-        account.name.toLowerCase().includes(normalizedSearch),
+  const categoryAccounts = selectedCategory
+    ? accounts.filter(
+        (account) =>
+          normalizeAccountCategory(account.category) === selectedCategory,
       )
     : accounts;
+  const filteredAccounts = normalizedSearch
+    ? categoryAccounts.filter((account) =>
+        account.name.toLowerCase().includes(normalizedSearch),
+      )
+    : categoryAccounts;
   const hasUnlimitedAccountCreation =
     unlimitedAccountOwnerUids.includes(ownerUid);
   const canCreateAccount =
@@ -167,14 +240,99 @@ export function AccountList({
     setFormVisible(true);
   };
 
+  const handleCreateCategory = async (name: string): Promise<boolean> => {
+    const newName = normalizeAccountCategory(name.trim());
+    if (
+      categories.some(
+        (category) => category.toLowerCase() === newName.toLowerCase(),
+      )
+    ) {
+      Alert.alert(
+        'Unable to create category',
+        'A category with this name already exists.',
+      );
+      return false;
+    }
+
+    try {
+      await createAccountCategory(ownerUid, newName);
+      const nextVisibleCategories = visibleCategories.includes(newName)
+        ? visibleCategories
+        : [...visibleCategories, newName];
+      setCategories((current) =>
+        current.some(
+          (category) => category.toLowerCase() === newName.toLowerCase(),
+        )
+          ? current
+          : [...current, newName],
+      );
+      setVisibleCategories(nextVisibleCategories);
+      setHasSavedHomeCategoryPreference(true);
+      try {
+        await AsyncStorage.setItem(
+          homeCategoriesStorageKey(ownerUid),
+          JSON.stringify(nextVisibleCategories),
+        );
+      } catch {
+        Alert.alert(
+          'Category created',
+          'The category was created, but its home screen preference could not be saved.',
+        );
+      }
+      showToast('Category has been created');
+      return true;
+    } catch (error) {
+      Alert.alert(
+        'Unable to create category',
+        error instanceof Error ? error.message : 'Please try again.',
+      );
+      return false;
+    }
+  };
+
+  const saveVisibleCategories = async (selection: string[]) => {
+    await AsyncStorage.setItem(
+      homeCategoriesStorageKey(ownerUid),
+      JSON.stringify(selection),
+    );
+    setVisibleCategories(selection);
+    setHasSavedHomeCategoryPreference(true);
+  };
+
   return (
     <View style={styles.flex}>
-      <Header title='Accounts' onMenu={onMenu} />
-      {loading ? (
+      <Header
+        title={selectedCategory ?? 'Categories'}
+        onMenu={onMenu}
+        rightAction={
+          selectedCategory
+            ? () => {
+                setSelectedCategory(null);
+                setSearchText('');
+              }
+            : undefined
+        }
+        rightActionLabel='Back to categories'
+        rightActionIcon='arrow-left'
+      />
+      {loading && !accounts.length ? (
         <View style={styles.center}>
           <ActivityIndicator color='#38707f' />
           <Text style={styles.muted}>Loading...</Text>
         </View>
+      ) : !selectedCategory ? (
+        <CategoryHome
+          categories={categories}
+          visibleCategories={visibleCategories}
+          initialSelectionRequired={
+            homeCategoryPreferenceLoaded &&
+            !hasSavedHomeCategoryPreference
+          }
+          accounts={accounts}
+          onSelect={setSelectedCategory}
+          onCreate={handleCreateCategory}
+          onSaveVisibleCategories={saveVisibleCategories}
+        />
       ) : (
         <FlatList
           data={filteredAccounts}
@@ -221,7 +379,7 @@ export function AccountList({
               <Text style={styles.empty}>
                 {normalizedSearch
                   ? 'No matching accounts'
-                  : 'No accounts saved'}
+                  : `No accounts in ${selectedCategory}`}
               </Text>
             </View>
           }
@@ -235,7 +393,9 @@ export function AccountList({
               <View style={styles.taskCopy}>
                 <Text style={styles.taskNote}>{item.name}</Text>
                 <Text style={styles.taskDate}>{item.userId}</Text>
-                <Text style={styles.taskDate}>{item.category}</Text>
+                <Text style={styles.taskDate}>
+                  {normalizeAccountCategory(item.category)}
+                </Text>
               </View>
               <View style={styles.accountActions}>
                 <Pressable
@@ -265,17 +425,22 @@ export function AccountList({
           )}
         />
       )}
-      <Pressable
-        accessibilityLabel='Add account'
-        style={styles.fab}
-        onPress={openCreate}
-      >
-        <Text style={styles.fabText}>+</Text>
-      </Pressable>
+      {selectedCategory && (
+        <Pressable
+          accessibilityRole='button'
+          accessibilityLabel='Add account'
+          style={styles.fab}
+          onPress={openCreate}
+        >
+          <Text style={styles.fabText}>+</Text>
+        </Pressable>
+      )}
       <AddAccount
         visible={formVisible}
         account={selectedAccount}
         ownerUid={ownerUid}
+        categories={categories}
+        defaultCategory={selectedCategory ?? undefined}
         readOnly={readOnly}
         saving={saving}
         canCreateAccount={canCreateAccount}
